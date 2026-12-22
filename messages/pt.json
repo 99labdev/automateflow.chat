@@ -86,7 +86,9 @@
     "faq": "FAQ",
     "login": "Login",
     "startFree": "Comece Grátis",
-    "selectLanguage": "Selecione o idioma"
+    "selectLanguage": "Selecione o idioma",
+    "menu": "Menu",
+    "theme": "Alternar tema claro e escuro"
   },
   "hero": {
     "title": "Toda a infraestrutura do seu conteúdo",
