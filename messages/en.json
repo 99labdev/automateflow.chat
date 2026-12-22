@@ -86,7 +86,9 @@
     "faq": "FAQ",
     "login": "Login",
     "startFree": "Start Free",
-    "selectLanguage": "Select language"
+    "selectLanguage": "Select language",
+    "menu": "Menu",
+    "theme": "Toggle light and dark theme"
   },
   "hero": {
     "title": "All the infrastructure for your content",
