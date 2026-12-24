@@ -121,7 +121,7 @@ export default function Screens({ layer }: { layer: 'back' | 'front' }) {
           <div className="ig-head"><i className="ig-ring"><img src="/logo.png" alt="" /></i><strong>automateflow</strong><MoreHorizontal size={24} /></div>
           <div className="ig-media">
             {/* criadora fictícia, gerada por IA; o Story dá o play quando a tela entra */}
-            <video src="/ugc/creator-v1.mp4" poster="/ugc/creator-v1.webp" muted loop playsInline preload="none" />
+            <video src="/ugc/creator-v3.mp4" poster="/ugc/creator-v3.webp" muted loop playsInline preload="none" />
             <b><span>{a('postText')}</span></b>
             <i><VolumeX size={16} /></i>
           </div>
