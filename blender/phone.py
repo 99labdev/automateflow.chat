@@ -1,6 +1,6 @@
 """Filme do site: o iPhone que recebe as cinco ferramentas da AutomateFlow e mostra a conversa.
 
-  blender -b --factory-startup -P blender/phone.py -- frames 0-480 OUT_DIR [px] [samples]
+  blender -b --factory-startup -P blender/phone.py -- frames 0-523 OUT_DIR [px] [samples]
   blender -b --factory-startup -P blender/phone.py -- camera ARQUIVO.json
   blender -b --factory-startup -P blender/phone.py -- night ARQUIVO.png
   blender -b --factory-startup -P blender/phone.py -- save ARQUIVO.blend
@@ -21,7 +21,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.preferences.addon_enable(module="io_curve_svg")
 S = bpy.context.scene
 COL = S.collection
-LAST = 480
+LAST = 523
 random.seed(7)
 
 
@@ -201,7 +201,7 @@ def icon(name, m, parent, size, y, r=.045, loc=(0, 0)):
     return e_
 
 
-def glyph(name, m, parent, size, y):
+def glyph(name, m, parent, size, y, bev=.004):
     """logo de marca preenchido (blender/icons)"""
     before = set(bpy.data.objects)
     bpy.ops.import_curve.svg(filepath=os.path.join(HERE, "icons", name + ".svg"))
@@ -209,7 +209,7 @@ def glyph(name, m, parent, size, y):
     for o in set(bpy.data.objects) - before:
         d = o.data
         d.dimensions, d.fill_mode, d.resolution_u = "2D", "BOTH", 12
-        d.extrude, d.bevel_depth, d.bevel_resolution = .012 / k, .004 / k, 2
+        d.extrude, d.bevel_depth, d.bevel_resolution = .012 / k, bev / k, 2
         d.materials.clear(); d.materials.append(m)
         for c in o.users_collection: c.objects.unlink(o)
         COL.objects.link(o)
@@ -313,6 +313,42 @@ for k, m in (("youtube", YT), ("instagram", IG), ("tiktok", TT), ("whatsapp", WA
             g = empty("off", e_, (d, 0, -d)); glyph(k, mat("tt" + c, c, .4), g, .4, -.072)
     glyph(k, CERAMIC, e_, .4, -.084)
     nets[k] = e_
+
+# agentes que plugam na AutomateFlow por MCP: bloco branco, logo na cor da marca
+def spectrum(name):
+    """azul -> violeta em diagonal, como o logo do Gemini"""
+    m = mat(name, "4285F4", .3, 0, .5)
+    t = m.node_tree
+    tc, mp, rp = (t.nodes.new("ShaderNode" + n) for n in ("TexCoord", "SeparateXYZ", "ValToRGB"))
+    t.links.new(tc.outputs["Generated"], mp.inputs[0]); t.links.new(mp.outputs["X"], rp.inputs[0])
+    rp.color_ramp.elements[0].color, rp.color_ramp.elements[1].color = lin("2F7BF6"), lin("9B72F2")
+    t.links.new(rp.outputs[0], t.nodes[m["p"]].inputs["Base Color"])
+    return m
+
+
+AGENTS = [  # nome, material, posição ao lado do aparelho
+    ("claude", mat("claude", "D97757", .35, 0, .4), (-1.4, -.3, 1.12)), ("chatgpt", INK, (1.4, -.3, 1.0)),
+    ("gemini", spectrum("gemini"), (-1.5, -.42, .06)), ("grokbot", INK, (1.5, -.42, -.06)),
+    ("hermes", INK, (-1.4, -.3, -1.0)), ("openclaw", mat("openclaw", "F0383B", .35, 0, .4), (1.4, -.3, -1.12)),
+]
+CABLE = mat("cable", "8F6BFF", .3, .1, .6, emit=.35)
+SPARK = mat("spark", "FFFFFF", .3, emit=9)
+agents = []
+for k, m, p in AGENTS:
+    e_ = empty("agent_" + k, dev)
+    prism("t", rrect(.62, .62, .16, 12), -.07, .07, .04, CERAMIC, e_, seg=8)
+    glyph(k, m, e_, .38, -.08, 0 if k == "hermes" else .003)  # o traço fino do Hermes não aguenta chanfro
+    # cabo: sai de baixo do bloco, faz uma barriga e entra na lateral do aparelho
+    side = 1 if p[0] > 0 else -1
+    a, d = Vector((p[0] - side * .06, .02, p[2] - .27)), Vector((side * (PW / 2 - .02), .01, p[2] * .62 - .2))
+    b, c = a + Vector((-side * .02, .1, -.42)), d + Vector((side * .5, .06, -.12))
+    line = [((1 - t) ** 3) * a + 3 * ((1 - t) ** 2) * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d for t in (i / 40 for i in range(41))]
+    cable = tube("cable", [line], .021, CABLE, dev)
+    cable.data.use_fill_caps = True
+    plug = prism("plug", circle(.05, 32), -.07, .03, .012, CERAMIC, dev, d, 3)
+    plug.rotation_euler.z = -side * pi / 2
+    sparks = [prism("spark", circle(.034, 24), -.034, .034, .03, SPARK, dev, seg=5) for _ in range(3)]
+    agents.append((e_, p, side, line, cable, plug, sparks))
 
 # ---------- objetos de cada capítulo ----------
 posts = []
@@ -427,7 +463,15 @@ tc.target, tc.track_axis, tc.up_axis = aim, "TRACK_NEGATIVE_Z", "UP_Y"
 
 
 # ---------- animação ----------
+OFF = 0  # a cena do MCP (quadros 186-297) entrou no meio: do engajamento em diante tudo anda SHIFT quadros
+SHIFT = 83
+
+
+def late(f): return f + SHIFT if f >= 215 else f
+
+
 def K(o, f, loc=None, rot=None, s=None):
+    f += OFF
     if loc is not None: o.location = loc; o.keyframe_insert("location", frame=f)
     if rot is not None: o.rotation_euler = [rad(a) for a in rot]; o.keyframe_insert("rotation_euler", frame=f)
     if s is not None: o.scale = (s,) * 3; o.keyframe_insert("scale", frame=f)
@@ -444,18 +488,17 @@ def fly(o, *steps):
 
 
 # quadros-chave: os mesmos de CHAPTERS em src/components/Story.tsx
-# herói 30 | montagem 75-114 | conteúdo 160-185 | engajamento 215-250 | lead 280-310
-# atendimento (noite) 340-375 | venda 410-440 | mcp 470-480
+# herói 30 | montagem 75-114 | conteúdo 160-185 | mcp 213-268 | e, somando SHIFT:
+# engajamento 215-250 | lead 280-310 | atendimento (noite) 340-375 | venda 410-440
 FRONT = {0: ((0, .4, .2), (6, 0, 150)), 30: ((0, 0, 0), (5, 0, -24)), 75: ((0, 0, 0), (4, 0, -12)), 125: ((0, 0, 0), (4, 0, -9)),
          160: ((0, 0, 0), (4, 0, 22)), 185: ((0, 0, 0), (3, 0, 15)), 215: ((0, 0, 0), (4, 0, -20)), 250: ((0, 0, 0), (2, 0, -9)),
          280: ((0, 0, 0), (4, 0, 19)), 310: ((0, 0, 0), (2, 0, 9)), 340: ((0, 0, 0), (4, 0, -20)), 375: ((0, 0, 0), (2, 0, -10)),
-         410: ((-.95, .55, .12), (0, 0, 17)), 440: ((-.95, .55, .12), (0, 0, 9)), 470: ((0, 0, 0), (4, 0, -16)), 480: ((0, 0, 0), (3, 0, -11))}
-for f, (p, r) in FRONT.items(): K(dev, f, p, r)
+         410: ((-.95, .55, .12), (0, 0, 17)), 440: ((-.95, .55, .12), (0, 0, 9))}
+for f, (p, r) in FRONT.items(): K(dev, late(f), p, r)
+K(dev, 213, (0, 0, 0), (4, 0, -15)); K(dev, 268, (0, 0, 0), (2, 0, 11))
 
 HOVER = {"youtube": ((-1.3, -.9, -.62), (8, 6, 20)), "instagram": ((-1.28, -.4, 1.02), (6, -8, 26)),
          "tiktok": ((1.34, -.7, 1.0), (6, 9, -22)), "whatsapp": ((1.36, -.9, -.45), (6, -8, -22))}
-ORBIT = {"content": ((-1.32, .2, 1.0), (4, -8, 22)), "automations": ((1.36, .3, .95), (6, 8, -22)), "funnels": ((-1.4, -.3, -.55), (8, 6, 18)),
-         "support": ((1.42, 0, -.25), (4, -6, -20)), "mcp": ((1.2, -.6, -1.25), (10, 8, -14))}
 for i, ((k, e_), (hp, hr)) in enumerate(zip(nets.items(), HOVER.values())):
     x, z, *_ = list(BAYS.values())[i]
     x, z = x * .9, z * .86 - .12
@@ -466,14 +509,9 @@ for i, ((k, e_), (hp, hr)) in enumerate(zip(nets.items(), HOVER.values())):
 for i, (k, e_) in enumerate(tiles.items()):
     x, z, *_ = BAYS[k]
     fx, fz = x * .9, z * .86 - .12
-    op, or_ = ORBIT[k]
-    s = .62 if k != "funnels" else .5
     d = 72 + i * 7
     fly(e_, (d + 3, (fx, -.5, fz), (0, 0, -170), 1e-6), (d + 9, (fx, -.55, fz), (0, 0, -40), .8), (d + 14, (fx, -.16, fz), (0, 0, 0), .86),
         (118, (fx, -.16, fz), (0, 0, 0), .86), (130, (fx, 0, fz), (0, 0, 0), .86), (140, (x, 0, z), (0, 0, 0), 1))
-    K(e_, 440, (x, 0, z), (0, 0, 0), 1)
-    # no fim os módulos saem por trás e orbitam o aparelho
-    K(e_, 446, (x * .8, .1, z * .8), (0, 0, 0), .3); K(e_, 468 + i, op, or_, s)
 
 # conteúdo: os posts entram na tela
 PP = [(-1.26, -.4, 1.0), (1.24, -.5, .95), (-1.2, -.9, -.55), (1.2, -.7, -.75)]
@@ -484,6 +522,21 @@ for i, (e_, p) in enumerate(zip(posts, PP)):
     d = 163 + i * 6
     K(e_, d, p, r, 1); K(e_, d + 7, (p[0] * .35, -.7, .5 - i * .3), (0, 0, 14), .5); K(e_, d + 11, (0, -.02, .5 - i * .3), (0, 0, 18), 1e-6)
 
+# mcp: os agentes chegam, plugam e mandam pedidos pelos cabos
+for i, (e_, p, side, line, cable, plug, sparks) in enumerate(agents):
+    t = 188 + i * 3
+    fly(e_, (t, (p[0] * 2.3, -2.4, p[2] * 1.7), (40, -50 * side, -160 * side), .7), (t + 17, p, (3, 5 * side, -12 * side), 1),
+        (240, (p[0], p[1], p[2] + .05), (-2, 2 * side, -4 * side), 1), (264 + i, p, (2, 4 * side, -9 * side), 1),
+        (274 + i, (p[0] * .45, -.7, p[2] * .4), (0, 0, 20 * side), .5), (280 + i, (0, -.02, 0), (0, 0, 40 * side), 1e-6))
+    on = 212 + i * 2
+    for f, v in ((on, 0), (on + 9, 1), (261 + i, 1), (267 + i, 0)): KV(cable.data, f, v, "bevel_factor_end")
+    fly(cable, (on, None, None, 1), (267 + i, None, None, 1), (268 + i, None, None, 1e-6))
+    fly(plug, (on + 7, None, None, 1e-6), (on + 10, None, None, 1), (260 + i, None, None, 1), (263 + i, None, None, 1e-6))
+    for n_, o in enumerate(sparks):
+        f0 = on + 11 + n_ * 11 + (i * 5) % 7
+        fly(o, (f0, line[0], None, 1e-6), (f0 + 2, line[8], None, 1), (f0 + 8, line[34], None, 1), (f0 + 10, line[40], None, 1e-6))
+
+OFF = SHIFT
 # engajamento: comentários chegam e entram
 CP = [(-1.12, -.6, 1.12), (1.14, -.7, .72), (-1.1, -.9, -.2), (1.14, -.7, -.85)]
 for i, (e_, p) in enumerate(zip(says, CP)):
@@ -509,7 +562,7 @@ for i, (e_, p) in enumerate(zip(docs, DP)):
     K(e_, d, p, r, 1); K(e_, d + 7, (p[0] * .4, -.6, p[2] * .4), (0, 0, -8), .5); K(e_, d + 11, (0, -.02, 0), (0, 0, -12), 1e-6)
 
 # venda
-K(tray, 376, (0, 1, -9), (-90, 0, 0)); K(tray, 384, (0, 0, -5), (-90, 0, 0)); K(tray, 408, (0, 0, -1.72), (-90, 0, 0)); K(tray, 440, (0, 0, -1.72), (-90, 0, 0)); K(tray, 462, (0, 1, -7), (-90, 0, 0))
+K(tray, 376, (0, 1, -9), (-90, 0, 0)); K(tray, 384, (0, 0, -5), (-90, 0, 0)); K(tray, 408, (0, 0, -1.72), (-90, 0, 0)); K(tray, 440, (0, 0, -1.72), (-90, 0, 0))
 Z = [.0, -.48, -.96]
 path = [((1, 0), (2, 1)), ((0, 0), (1, 0)), ((0, 1), (0, 0)), ((1, 1), (1, 1)), ((0, 2), (0, 1)), ((2, 0), (2, 0))]
 for i, (e_, (a, b)) in enumerate(zip(toks, path)):
@@ -519,23 +572,25 @@ for i, (e_, (a, b)) in enumerate(zip(toks, path)):
     d = 414 + i * 3
     K(e_, d, A); K(e_, d + 6, (A + B) / 2 + Vector((0, -.4 if a != b else 0, 0))); K(e_, d + 12, B)
 for o, hid in ((next(c for c in toks[0].children if c.name.startswith("v")), 0), (next(c for c in toks[0].children if c.name.startswith("g")), 1)):
-    for f, h in ((0, hid), (421, 1 - hid)): o.hide_render = bool(h); o.keyframe_insert("hide_render", frame=f)
+    for f, h in ((0, hid), (421 + OFF, 1 - hid)): o.hide_render = bool(h); o.keyframe_insert("hide_render", frame=f)
 for i, o in enumerate(bars):
-    for f, v in ((410 + i * 3, .03), (424 + i * 3, 1)): o.scale = (1, v, 1); o.keyframe_insert("scale", frame=f)
+    for f, v in ((410 + i * 3, .03), (424 + i * 3, 1)): o.scale = (1, v, 1); o.keyframe_insert("scale", frame=f + OFF)
 
+OFF = 0
 # câmera
 for f, d, h, ax, az in ((0, 11, 1.2, 0, 0), (30, 10.6, .5, 0, 0), (75, 10.6, .6, 0, 0), (125, 10.6, .6, 0, 0), (160, 9.7, .5, 0, 0), (185, 9.1, .4, 0, 0),
                         (215, 9.7, .5, 0, 0), (250, 8.9, .3, 0, 0), (280, 9.5, .5, 0, 0), (310, 9.1, .3, 0, 0), (340, 9.7, .4, 0, 0), (375, 8.9, .2, 0, 0),
-                        (410, 12.4, 4.6, 0, -.25), (440, 11.9, 4.4, 0, -.25), (470, 10.3, .5, 0, 0), (480, 10.1, .4, 0, 0)):
-    K(cam, f, (0, -d, h)); K(aim, f, (ax, 0, az))
-for f, z in ((0, -1.78), (30, -1.78), (50, -14), (454, -14), (470, -1.78), (480, -1.78)): K(floor, f, (0, 0, z))
+                        (410, 12.4, 4.6, 0, -.25), (440, 11.9, 4.4, 0, -.25)):
+    K(cam, late(f), (0, -d, h)); K(aim, late(f), (ax, 0, az))
+K(cam, 213, (0, -10.6, .5)); K(cam, 268, (0, -9.9, .3)); K(aim, 213, (0, 0, 0)); K(aim, 268, (0, 0, 0))
+for f, z in ((0, -1.78), (30, -1.78), (50, -14)): K(floor, f, (0, 0, z))
 
 # luz: estúdio -> noite -> estúdio
 DAY = {face: 420, key: 560, fill: 170, strip: 520, edge: 260, rimv: 0, rimb: 0, moon: 0, glow: 0}
 NIGHT = {face: 0, key: 8, fill: 8, strip: 60, edge: 40, rimv: 1100, rimb: 700, moon: 420, glow: 26}
 for t, day in ((0, 1), (308, 1), (338, 0), (378, 0), (404, 1)):
-    for l in DAY: KV(l.data, t, float((DAY if day else NIGHT)[l]), "energy")
-    KV(bg.inputs[1], t, .36 if day else .02)
+    for l in DAY: KV(l.data, late(t), float((DAY if day else NIGHT)[l]), "energy")
+    KV(bg.inputs[1], late(t), .36 if day else .02)
 
 # ---------- câmera e âncoras para o HTML ----------
 MARKS = {}
@@ -543,8 +598,9 @@ def mark(name, parent, loc, lo, hi): empty("@" + name, parent, loc); MARKS[name]
 
 
 for k, (x, z, w, h, *_) in BAYS.items(): mark(k, tiles[k], (0, -.06, -.36), 74, 136)
-for i, e_ in enumerate(says): mark(f"say{i}", e_, (0, -.06, 0), 190, 244)
-for i, x in enumerate(CX): mark(f"col{i}", tray, (x, -.03, -1.38), 384, 460)
+for i, e_ in enumerate(says): mark(f"say{i}", e_, (0, -.06, 0), 190 + SHIFT, 244 + SHIFT)
+for i, x in enumerate(CX): mark(f"col{i}", tray, (x, -.03, -1.38), 384 + SHIFT, LAST)
+for e_, *_ in agents: mark(e_.name, e_, (0, -.06, .41), 200, 270)
 
 
 def projection(f):

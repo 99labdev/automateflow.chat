@@ -1,25 +1,25 @@
 {
   "mcp": {
     "badge": "MCP",
-    "title": "Configura todo conversando",
-    "subtitle": "Conecta Claude, Codex, Cursor u otra IA vía MCP y resuelve todo por mensaje, sin llenar formularios. Si prefieres hacerlo a mano, el panel sigue ahí.",
+    "title": "Conecta tu IA y ella opera todo",
+    "subtitle": "Claude, ChatGPT, Gemini, Grok Bot, Hermes u OpenClaw: conéctalo por MCP y pide por mensaje. Tu IA programa, crea automatizaciones, arma embudos y lleva el CRM.",
     "steps": {
       "title": "Tres pasos y listo",
       "s1": {
-        "title": "Genera tu token",
-        "description": "En el panel, en Integraciones → MCP."
+        "title": "Copia la dirección",
+        "description": "app.automateflow.chat/mcp. Es la misma para cualquier IA."
       },
       "s2": {
-        "title": "Pégalo en tu asistente",
-        "description": "Claude, Codex, Cursor, Antigravity o cualquier cliente MCP."
+        "title": "Conecta tu IA",
+        "description": "Entra con tu cuenta o usa un token del panel."
       },
       "s3": {
         "title": "Pide",
-        "description": "Programa posts y crea automatizaciones, capturas y páginas escribiendo lo que quieres."
+        "description": "“Programa este reel y manda el material a quien comente.” Y lo hace."
       }
     },
     "clientsLabel": "Funciona con cualquier IA compatible con MCP",
-    "cta": "Generar mi token MCP",
+    "cta": "Conectar mi IA",
     "demo": {
       "tryLabel": "Prueba:",
       "claude": {
@@ -74,7 +74,8 @@
           "answer": "Creé la secuencia. Quien reciba el material recibe un mensaje 24h después con el link del curso en un botón."
         }
       }
-    }
+    },
+    "step": "Hecho para agentes"
   },
   "nav": {
     "mcp": "MCP",
@@ -93,10 +94,10 @@
   "hero": {
     "title": "Toda la infraestructura de tu contenido",
     "titleHighlight": "en un solo lugar.",
-    "subtitle": "Programa posts, convierte comentarios en leads, arma embudos y vende en automático. Hazlo desde el panel o pídeselo a tu IA vía MCP.",
+    "subtitle": "Conecta tu IA y pide: programa posts, convierte comentarios en leads, arma embudos y vende en automático. Si prefieres, haz todo desde el panel.",
     "cta": {
       "trial": "Empieza gratis",
-      "mcp": "Ver el MCP"
+      "mcp": "Ver las IA"
     },
     "pillars": [
       "Programación",
@@ -524,7 +525,7 @@
       },
       "q2": {
         "question": "¿Con qué asistentes de IA funciona?",
-        "answer": "Claude Code, Codex, Cursor, VS Code y cualquier cliente que hable MCP. El endpoint es el mismo para todos: app.automateflow.chat/mcp."
+        "answer": "Claude, ChatGPT, Gemini (con Gemini CLI), Grok Bot, Hermes, OpenClaw, Codex, Cursor, VS Code y cualquier cliente que hable MCP. La dirección es la misma para todos: app.automateflow.chat/mcp. En algunos, como ChatGPT, crear y editar por MCP depende del plan que tengas allí."
       },
       "q3": {
         "question": "¿Puedo hacer todo sin MCP?",

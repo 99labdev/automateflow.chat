@@ -5,7 +5,7 @@ import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useState } from 'react';
 import { Globe, Menu, Moon, Sun, X } from 'lucide-react';
 
-const NAV = [['content', 'schedule'], ['automations', 'instagram-automation'], ['funnels', 'funnel'], ['support', 'agents-showcase'], ['mcp', 'mcp'], ['plans', 'pricing'], ['faq', 'faq']];
+const NAV = [['content', 'schedule'], ['mcp', 'mcp'], ['automations', 'instagram-automation'], ['funnels', 'funnel'], ['support', 'agents-showcase'], ['plans', 'pricing'], ['faq', 'faq']];
 
 export default function Header() {
   const t = useTranslations('nav');
