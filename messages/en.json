@@ -1,25 +1,25 @@
 {
   "mcp": {
     "badge": "MCP",
-    "title": "Set everything up by chatting",
-    "subtitle": "Connect Claude, Codex, Cursor or another AI through MCP and handle everything by message, without filling in forms. If you'd rather do it by hand, the dashboard is still there.",
+    "title": "Plug in your AI and it runs everything",
+    "subtitle": "Claude, ChatGPT, Gemini, Grok Bot, Hermes or OpenClaw: connect through MCP and just ask. Your AI schedules, creates automations, builds funnels and handles the CRM.",
     "steps": {
       "title": "Three steps and you're in",
       "s1": {
-        "title": "Generate your token",
-        "description": "In the dashboard, under Integrations → MCP."
+        "title": "Copy the address",
+        "description": "app.automateflow.chat/mcp. It is the same for every AI."
       },
       "s2": {
-        "title": "Paste it into your assistant",
-        "description": "Claude, Codex, Cursor, Antigravity or any MCP client."
+        "title": "Plug in your AI",
+        "description": "Sign in with your account or use a token from the dashboard."
       },
       "s3": {
         "title": "Ask",
-        "description": "Schedule posts and create automations, captures and pages by writing what you want."
+        "description": "“Schedule this reel and send the material to whoever comments.” Done."
       }
     },
     "clientsLabel": "Works with any MCP-compatible AI",
-    "cta": "Generate my MCP token",
+    "cta": "Plug in my AI",
     "demo": {
       "tryLabel": "Try:",
       "claude": {
@@ -74,7 +74,8 @@
           "answer": "Sequence created. Whoever gets the guide receives a message 24h later with the course link in a button."
         }
       }
-    }
+    },
+    "step": "Built for agents"
   },
   "nav": {
     "mcp": "MCP",
@@ -93,10 +94,10 @@
   "hero": {
     "title": "All the infrastructure for your content",
     "titleHighlight": "in one place.",
-    "subtitle": "Schedule posts, turn comments into leads, build funnels and sell on autopilot. Do it from the dashboard or ask your AI through MCP.",
+    "subtitle": "Plug in your AI and ask: it schedules posts, turns comments into leads, builds funnels and sells on autopilot. Prefer doing it yourself? The dashboard has it all.",
     "cta": {
       "trial": "Start free",
-      "mcp": "See the MCP"
+      "mcp": "See the AIs"
     },
     "pillars": [
       "Scheduling",
@@ -524,7 +525,7 @@
       },
       "q2": {
         "question": "Which AI assistants does it work with?",
-        "answer": "Claude Code, Codex, Cursor, VS Code and any client that speaks MCP. The endpoint is the same for all: app.automateflow.chat/mcp."
+        "answer": "Claude, ChatGPT, Gemini (through Gemini CLI), Grok Bot, Hermes, OpenClaw, Codex, Cursor, VS Code and any client that speaks MCP. The address is the same for all of them: app.automateflow.chat/mcp. In some, such as ChatGPT, creating and editing through MCP depends on the plan you have there."
       },
       "q3": {
         "question": "Can I do everything without MCP?",

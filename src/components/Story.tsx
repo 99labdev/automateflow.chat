@@ -2,12 +2,13 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import Backdrop from '@/components/Backdrop';
 import Screens from '@/components/Screens';
 import film from '@/data/film.json';
 
 // Filme renderizado em blender/phone.py; os quadros (f) são os quadros-chave daquele arquivo.
-const DIR = '/story/v4';
-const LAST = 480;
+const DIR = '/story/v5';
+const LAST = 523;
 const HERO = 30;
 const TRAVEL = 1; // alturas de tela entre um capítulo e outro
 
@@ -22,33 +23,36 @@ const CHAPTERS: Chapter[] = [
   { id: 'hero', f: HERO, hold: 0.15 },
   { id: 'build', f: 72, to: 116, hold: 1.8, copy: 'whyChoose' },
   { id: 'content', f: 160, to: 185, hold: 1.4, anchor: 'schedule', copy: 'schedule' },
+  { id: 'mcp', f: 213, to: 268, hold: 3, anchor: 'mcp', copy: 'mcp', feats: ['s1', 's2', 's3'].map((k) => `mcp.steps.${k}`) },
   {
-    id: 'engage', f: 215, to: 250, hold: 2.6, anchor: 'instagram-automation', copy: 'agentsShowcase.automationSection',
+    id: 'engage', f: 298, to: 333, hold: 2.6, anchor: 'instagram-automation', copy: 'agentsShowcase.automationSection',
     feats: ['agentsShowcase.automations.commentToDm', 'agentsShowcase.automations.requireFollow'],
   },
   {
-    id: 'lead', f: 280, to: 310, hold: 2.1, anchor: 'funnel', copy: 'funnel',
+    id: 'lead', f: 363, to: 393, hold: 2.1, anchor: 'funnel', copy: 'funnel',
     feats: ['agentsShowcase.automations.leadCapture', 'agentsShowcase.automations.funnel'],
   },
   {
-    id: 'support', f: 340, to: 375, hold: 2.7, anchor: 'agents-showcase', copy: 'agentsShowcase',
+    id: 'support', f: 423, to: 458, hold: 2.7, anchor: 'agents-showcase', copy: 'agentsShowcase',
     feats: ['multichannel', 'aimodels', 'leadcapture', 'integrations'].map((k) => `agentsShowcase.agents.${k}`),
   },
   {
-    id: 'sale', f: 410, to: 440, hold: 1.9, anchor: 'crm-showcase', copy: 'crmShowcase',
+    id: 'sale', f: 493, to: LAST, hold: 1.9, anchor: 'crm-showcase', copy: 'crmShowcase',
     feats: ['pipeline', 'leads', 'analytics', 'tasks'].map((k) => `crmShowcase.features.${k}`),
   },
-  { id: 'mcp', f: 470, to: LAST, hold: 1.9, anchor: 'mcp', copy: 'mcp', feats: ['s1', 's2', 's3'].map((k) => `mcp.steps.${k}`) },
 ];
 
 // a partir de que quadro cada tela aparece no aparelho
-const SCREENS: [string, number][] = [['hero', 0], ['build', 58], ['content', 134], ['engage', 200], ['lead', 265], ['support', 325], ['sale', 393], ['mcp', 455]];
+const SCREENS: [string, number][] = [['hero', 0], ['build', 58], ['content', 134], ['mcp', 199], ['engage', 283], ['lead', 348], ['support', 408], ['sale', 476]];
+
+const AGENTS: Record<string, string> = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', grokbot: 'Grok Bot', hermes: 'Hermes', openclaw: 'OpenClaw' };
 
 // legendas presas aos objetos 3D: quadros em que aparecem
 const TAGS: [string, string, number, number][] = [
   ...['content', 'automations', 'funnels', 'support', 'mcp'].map((k, i): [string, string, number, number] => [k, 'tile', 84 + i * 7, 119]),
-  ...['QUERO', 'quero', 'QUERO 🙏', 'quero'].map((_, i): [string, string, number, number] => [`say${i}`, 'say', 204, 222 + i * 4]),
-  ['col0', 'col', 407, 443], ['col1', 'col', 407, 443], ['col2', 'col', 407, 443],
+  ...['QUERO', 'quero', 'QUERO 🙏', 'quero'].map((_, i): [string, string, number, number] => [`say${i}`, 'say', 287, 305 + i * 4]),
+  ...Object.keys(AGENTS).map((k, i): [string, string, number, number] => [`agent_${k}`, 'agent', 206 + i * 3, 266]),
+  ['col0', 'col', 490, LAST], ['col1', 'col', 490, LAST], ['col2', 'col', 490, LAST],
 ];
 
 // início e fim de cada parada, em alturas de tela
@@ -70,12 +74,17 @@ function frameAt(v: number) {
   return LAST;
 }
 
-const chapterAt = (v: number) => STOPS.findIndex(([a, b]) => v >= a - 0.35 && v <= b + 0.25);
+// A faixa de cor de cada capítulo rola de verdade, atrás do celular parado: é ela que mostra que a página desce.
+// A divisa cruza a tela inteira durante a viagem de um capítulo ao outro (a primeira já aparece no rodapé da abertura).
+const BANDS = STOPS.map(([a], i) => (i === 0 ? 0 : i === 1 ? 0.94 : a));
+const DARK = ['mcp', 'support', 'sale']; // faixas escuras também no tema claro
+/** capítulo cuja faixa cobre a altura y da tela (0 = topo, 1 = rodapé) */
+const bandAt = (v: number, y: number) => BANDS.reduce((now, top, i) => (v + y >= top ? i : now), 0);
 /** quanto do capítulo já passou (0 a 1), começando um pouco antes de ele parar */
 const progress = (i: number, v: number) => clamp((v - STOPS[i][0] + 0.35) / (CHAPTERS[i].hold + 0.3));
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x: number) => x * x * (3 - 2 * x);
-const night = (f: number) => ease(clamp((f - 308) / 30)) * (1 - ease(clamp((f - 378) / 26)));
+const night = (f: number) => ease(clamp((f - 391) / 30)) * (1 - ease(clamp((f - 461) / 26)));
 
 const anchors = film.a as Record<string, { f: number; p: number[][] }>;
 const SIGNUP = 'https://app.automateflow.chat/accounts/signup/';
@@ -98,7 +107,7 @@ export default function Story() {
   const root = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const dark = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [feat, setFeat] = useState(0);
 
@@ -112,6 +121,8 @@ export default function Story() {
     const screens = [...box.current!.querySelectorAll<HTMLElement>('.screen')];
     const tags = TAGS.map(([id]) => box.current!.querySelector<HTMLElement>(`[data-tag="${id}"]`)!);
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const chapters = CHAPTERS.map((c) => el.querySelector<HTMLElement>(`[data-chapter="${c.id}"]`)!);
+    const marks = [...el.querySelectorAll<HTMLElement>('.rail i')];
     const small = Math.min(innerWidth, innerHeight) * devicePixelRatio < 1000 || innerWidth < 700;
     const px = small ? 720 : 1280;
     cv.width = cv.height = px;
@@ -120,7 +131,9 @@ export default function Story() {
     let raf = 0;
     let vw = 0, vh = 0, size = 0;
     let drawn = -1;
-    const scrolled = () => clamp(-el.getBoundingClientRect().top / innerHeight, 0, LENGTH);
+    // a altura sai da própria seção: no celular, innerHeight muda com a barra do navegador e 100vh não
+    const past = () => -el.getBoundingClientRect().top / (el.offsetHeight / (LENGTH + 1));
+    const scrolled = () => clamp(past(), 0, LENGTH);
     let intro = calm || scrolled() > 0.1 ? -1 : 0; // -1: já passou
     let at = scrolled(); // rolagem suavizada: o filme e as telas saem dela
     let cur = intro < 0 ? frameAt(at) : 0;
@@ -184,15 +197,15 @@ export default function Story() {
       const wide = vw > 820;
       const near = (a: number, b: number) => ease(clamp((f - a) / 25)) * (1 - ease(clamp((f - b) / 25)));
       const hero = 1 - ease(clamp((f - 34) / 26)); // no celular o título ocupa meia tela
-      size = wide ? Math.min(vh * 0.98, vw * 0.64) : Math.min(vh * 0.74, vw * 1.7) * (1 - 0.22 * hero - 0.2 * near(188, 222) - 0.26 * near(385, 442));
+      size = wide ? Math.min(vh * 0.98, vw * 0.64) : Math.min(vh * 0.74, vw * 1.7) * (1 - 0.27 * hero - 0.34 * near(186, 272) - 0.2 * near(276, 305) - 0.26 * near(468, LAST));
       const cx = vw * (wide ? 0.655 : 0.5);
-      const cy = vh * (wide ? 0.535 : 0.4 - 0.065 * hero);
+      const cy = vh * (wide ? 0.535 : 0.4 - 0.085 * hero);
       const s = box.current!.style;
       s.width = s.height = `${size}px`;
       s.transform = `translate3d(${cx - size / 2}px, ${cy - size / 2}px, 0)`;
       s.setProperty('--s', `${size}px`);
       // com chão em cena, a sombra passa da borda direita do quadro: dissolve mais largo ali
-      const ground = Math.max(1 - clamp((f - HERO) / 18), clamp((f - 454) / 16));
+      const ground = 1 - clamp((f - HERO) / 18);
       s.setProperty('--edge', `${8 + 3 * ground}%`);
     };
 
@@ -234,9 +247,19 @@ export default function Story() {
         else if (blobs[HERO] && blobs[Math.min(HERO, Math.ceil(cur) + 3)]) intro += dt / 2300;
         if (intro >= 1) intro = -1;
       }
-      const ch = chapterAt(v);
+      const ch = bandAt(v, 0.5);
       setActive(ch);
-      if (ch >= 0) setFeat(Math.min((CHAPTERS[ch].feats?.length ?? 1) - 1, Math.floor(progress(ch, v) * (CHAPTERS[ch].feats?.length ?? 1))));
+      // o texto sobe colado na faixa dele; no celular anda menos, para não passar por cima do aparelho
+      const wide = vw > 820;
+      chapters.forEach((c, i) => {
+        const away = v - clamp(v, STOPS[i][0], STOPS[i][1]);
+        const seen = 1 - clamp((Math.abs(away) - (wide ? 0.4 : 0.05)) / (wide ? 0.3 : 0.22));
+        c.style.visibility = seen ? 'visible' : 'hidden';
+        c.style.opacity = String(seen);
+        c.style.setProperty('--dy', `${-away * vh * (wide ? 1 : 0.35)}px`);
+      });
+      marks.forEach((m, i) => { m.style.transform = `scaleY(${clamp((v - BANDS[i + 1] + 0.5) / (CHAPTERS[i + 1].hold + TRAVEL))})`; });
+      setFeat(Math.min((CHAPTERS[ch].feats?.length ?? 1) - 1, Math.floor(progress(ch, v) * (CHAPTERS[ch].feats?.length ?? 1))));
       const goal = calm ? STOPS[STOPS.reduce((best, [a], i) => (v >= a - TRAVEL / 2 ? i : best), 0)][0] : v;
       const forward = goal >= at;
       at = calm ? goal : at + (goal - at) * (1 - Math.exp(-dt / 110));
@@ -253,10 +276,13 @@ export default function Story() {
       }
       place(cur);
       if (drawn >= 0) attach(drawn, at);
-      const n = night(cur);
-      dark.current!.style.opacity = String(n);
+      stage.current!.dataset.night = String(night(cur) > 0.5);
+      stage.current!.dataset.glow = String([0, 1].every((y) => !DARK.includes(CHAPTERS[bandAt(v, y)].id)));
+      stage.current!.dataset.ink = DARK.includes(CHAPTERS[ch].id) ? 'light' : 'dark';
       const atClosing = !!closing && closing.getBoundingClientRect().top < 34; // o menu passa sobre o fechamento escuro
-      if (n > 0.5 || atClosing) html.dataset.scene = 'night'; else delete html.dataset.scene;
+      const top = past() < LENGTH + 0.96 ? CHAPTERS[bandAt(v + Math.max(0, past() - LENGTH), 0.04)].id : '';
+      if (top) html.dataset.band = top; else delete html.dataset.band;
+      if (DARK.includes(top) || atClosing) html.dataset.scene = 'night'; else delete html.dataset.scene;
 
       if (intro >= 0 || at !== goal || (drawn !== f && busy.size)) wake(); else last = 0;
     };
@@ -274,23 +300,27 @@ export default function Story() {
       removeEventListener('resize', measure);
       maps.forEach((b) => b.close());
       delete html.dataset.scene;
+      delete html.dataset.band;
     };
   }, []);
 
   const tagText = (id: string, kind: string) =>
     kind === 'tile' ? (id === 'mcp' ? 'MCP' : t(`whyChoose.cards.${id}.title`))
       : kind === 'say' ? t(`agentsShowcase.automationSection.comment${id === 'say2' ? 2 : 1}`)
+        : kind === 'agent' ? AGENTS[id.slice(6)]
         : t(`crmShowcase.kanban.${['newLeads', 'negotiating', 'closed'][+id[3]]}`);
 
   return (
     <section ref={root} className="story" style={{ height: `${(LENGTH + 1) * 100}vh` }}>
-      {CHAPTERS.map((c, i) => c.anchor && (
-        <span key={c.id} id={c.anchor} className="story-anchor" style={{ top: `${(STOPS[i][0] + 0.05) * 100}vh` }} />
+      {CHAPTERS.map((c, i) => (
+        <div key={c.id} className="band" data-band={c.id} style={{ top: `${BANDS[i] * 100}vh`, height: `${((BANDS[i + 1] ?? LENGTH + 1) - BANDS[i]) * 100}vh` }}aria-hidden="true"><Backdrop id={c.id} /></div>
+      ))}
+      {CHAPTERS.map((c, i) => i > 0 && (
+        <span key={c.id} id={c.anchor ?? c.id} className="story-anchor" style={{ top: `${(STOPS[i][0] + 0.05) * 100}vh` }} />
       ))}
 
-      <div className="stage">
-        <div className="stage-night" ref={dark} />
-
+      <div className="stage" ref={stage}>
+        <div className="film-mask">
         <div className="film" ref={box} aria-hidden="true">
           <div className="plane plane-back"><Screens layer="back" /></div>
           <canvas ref={canvas} />
@@ -298,8 +328,9 @@ export default function Story() {
           <div className="plane plane-front"><Screens layer="front" /></div>
           {TAGS.map(([id, kind]) => <div key={id} className={`tag tag-${kind}`} data-tag={id}><span>{tagText(id, kind)}</span></div>)}
         </div>
+        </div>
 
-        <div className="chapter chapter-hero" data-on={active === 0}>
+        <div className="chapter chapter-hero" data-chapter="hero">
           <h1>{t('hero.title')} {t('hero.titleHighlight')}</h1>
           <p>{t('hero.subtitle')}</p>
           <div className="chapter-actions">
@@ -309,7 +340,7 @@ export default function Story() {
         </div>
 
         {CHAPTERS.map((c, i) => c.copy && (
-          <div key={c.id} className={`chapter ${c.feats ? 'has-feats' : ''}`} data-on={active === i}>
+          <div key={c.id} className={`chapter ${c.feats ? 'has-feats' : ''}`} data-chapter={c.id}>
             {t.has(`${c.copy}.step`) && <p className="step">{t(`${c.copy}.step`)}</p>}
             <h2>{t(`${c.copy}.title`)}</h2>
             <p>{t(`${c.copy}.subtitle`)}</p>
@@ -323,6 +354,12 @@ export default function Story() {
             {c.id === 'mcp' && <a href={SIGNUP} className="btn btn-primary">{t('mcp.cta')}</a>}
           </div>
         ))}
+
+        <nav className="rail" aria-label={t('nav.menu')}>
+          {CHAPTERS.map((c, i) => c.copy && (
+            <a key={c.id} href={`#${c.anchor ?? c.id}`} title={t(`${c.copy}.title`)} aria-label={t(`${c.copy}.title`)} aria-current={active === i ? 'step' : undefined} style={{ flexGrow: c.hold }}><i /></a>
+          ))}
+        </nav>
       </div>
     </section>
   );
