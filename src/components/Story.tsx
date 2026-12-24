@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import Backdrop from '@/components/Backdrop';
 import Screens from '@/components/Screens';
 import film from '@/data/film.json';
 
@@ -313,7 +312,7 @@ export default function Story() {
   return (
     <section ref={root} className="story" style={{ height: `${(LENGTH + 1) * 100}vh` }}>
       {CHAPTERS.map((c, i) => (
-        <div key={c.id} className="band" data-band={c.id} style={{ top: `${BANDS[i] * 100}vh`, height: `${((BANDS[i + 1] ?? LENGTH + 1) - BANDS[i]) * 100}vh` }}aria-hidden="true"><Backdrop id={c.id} /></div>
+        <div key={c.id} className="band" data-band={c.id} style={{ top: `${BANDS[i] * 100}vh`, height: `${((BANDS[i + 1] ?? LENGTH + 1) - BANDS[i]) * 100}vh` }} aria-hidden="true" />
       ))}
       {CHAPTERS.map((c, i) => i > 0 && (
         <span key={c.id} id={c.anchor ?? c.id} className="story-anchor" style={{ top: `${(STOPS[i][0] + 0.05) * 100}vh` }} />
