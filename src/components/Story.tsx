@@ -6,9 +6,11 @@ import Screens from '@/components/Screens';
 import film from '@/data/film.json';
 
 // Filme renderizado em blender/phone.py; os quadros (f) são os quadros-chave daquele arquivo.
-const DIR = '/story/v5';
+const DIR = '/story/v6';
 const LAST = 523;
 const HERO = 30;
+// onde está cada rede no quadro HERO [x, y, largura, altura, atraso]: na abertura cada uma flutua no seu ritmo
+const NETS = [[0.112, 0.176, 0.18, 0.186, 0], [0.727, 0.173, 0.19, 0.194, 1.7], [0.088, 0.566, 0.194, 0.189, 3.1], [0.733, 0.523, 0.196, 0.191, 4.6]];
 const TRAVEL = 1; // alturas de tela entre um capítulo e outro
 
 type Chapter = {
@@ -137,6 +139,7 @@ export default function Story() {
     let at = scrolled(); // rolagem suavizada: o filme e as telas saem dela
     let cur = intro < 0 ? frameAt(at) : 0;
     let last = 0;
+    let alivePose = 0, clock = 0; // balanço da abertura: força (0 a 1) e tempo
 
     // ---- carga: abertura, depois um em cada 10, depois o resto ----
     const blobs: (Blob | undefined)[] = [];
@@ -197,15 +200,34 @@ export default function Story() {
       const near = (a: number, b: number) => ease(clamp((f - a) / 25)) * (1 - ease(clamp((f - b) / 25)));
       const hero = 1 - ease(clamp((f - 34) / 26)); // no celular o título ocupa meia tela
       size = wide ? Math.min(vh * 0.98, vw * 0.64) : Math.min(vh * 0.74, vw * 1.7) * (1 - 0.27 * hero - 0.34 * near(186, 272) - 0.2 * near(276, 305) - 0.26 * near(468, LAST));
-      const cx = vw * (wide ? 0.655 : 0.5);
+      const cx = vw * (wide ? 0.655 + 0.025 * hero : 0.5); // na abertura, folga entre o título e os ícones
       const cy = vh * (wide ? 0.535 : 0.4 - 0.085 * hero);
       const s = box.current!.style;
       s.width = s.height = `${size}px`;
-      s.transform = `translate3d(${cx - size / 2}px, ${cy - size / 2}px, 0)`;
+      const k = alivePose, w = clock;
+      s.transform = `translate3d(${cx - size / 2}px, ${cy - size / 2 + k * size * 0.009 * Math.sin(w * 1.25)}px, 0)`
+        + (k ? ` perspective(${size * 1.6}px) rotateY(${k * 6 * Math.sin(w * 0.8)}deg) rotateX(${k * 2.2 * Math.sin(w * 1.05 + 1)}deg) rotateZ(${k * 0.7 * Math.sin(w * 0.65)}deg)` : '');
       s.setProperty('--s', `${size}px`);
       // com chão em cena, a sombra passa da borda direita do quadro: dissolve mais largo ali
       const ground = 1 - clamp((f - HERO) / 18);
       s.setProperty('--edge', `${8 + 3 * ground}%`);
+    };
+
+    // redesenha o quadro da abertura com cada rede fora do lugar: recorta o ícone e cola deslocado
+    const float = () => {
+      const img = maps.get(HERO)!;
+      ctx.clearRect(0, 0, px, px);
+      ctx.drawImage(img, 0, 0, px, px);
+      if (!alivePose) return;
+      for (const [x, y, w, h] of NETS) ctx.clearRect(x * px, y * px, w * px, h * px);
+      for (const [x, y, w, h, d] of NETS) {
+        const c = clock + d;
+        ctx.save();
+        ctx.translate((x + w / 2 + alivePose * 0.006 * Math.sin(c * 0.9)) * px, (y + h / 2 + alivePose * 0.014 * Math.sin(c * 1.5)) * px);
+        ctx.rotate(alivePose * 0.06 * Math.sin(c * 1.1 + 1));
+        ctx.drawImage(img, x * img.width, y * img.height, w * img.width, h * img.height, -w / 2 * px, -h / 2 * px, w * px, h * px);
+        ctx.restore();
+      }
     };
 
     // tudo que é HTML segue o quadro desenhado, para não descolar do filme
@@ -261,14 +283,23 @@ export default function Story() {
       setFeat(Math.min((CHAPTERS[ch].feats?.length ?? 1) - 1, Math.floor(progress(ch, v) * (CHAPTERS[ch].feats?.length ?? 1))));
       const goal = calm ? STOPS[STOPS.reduce((best, [a], i) => (v >= a - TRAVEL / 2 ? i : best), 0)][0] : v;
       const forward = goal >= at;
-      at = calm ? goal : at + (goal - at) * (1 - Math.exp(-dt / 110));
+      // parado na abertura o celular balança; ao rolar, ele volta ao eixo antes de o filme andar
+      const resting = !calm && intro < 0 && goal <= STOPS[0][1] && at <= STOPS[0][1];
+      clock += dt / 1000;
+      alivePose += ((resting ? 1 : 0) - alivePose) * (1 - Math.exp(-dt / (resting ? 900 : 90)));
+      if (!resting && alivePose < 0.02) alivePose = 0;
+      const wait = !resting && alivePose > 0.15 && at <= STOPS[0][1];
+      at = calm ? goal : wait ? Math.min(goal, STOPS[0][1]) : at + (goal - at) * (1 - Math.exp(-dt / 110));
       if (Math.abs(goal - at) < 0.0005) at = goal;
       cur = intro >= 0 ? HERO * (1 - (1 - intro) ** 3) : frameAt(at);
 
       const f = Math.round(cur);
       decode(f, forward ? 1 : -1);
       const show = nearest(f, (i) => maps.has(i));
-      if (show >= 0 && show !== drawn) {
+      if (show === HERO) {
+        float();
+        drawn = show;
+      } else if (show >= 0 && show !== drawn) {
         ctx.clearRect(0, 0, px, px);
         ctx.drawImage(maps.get(show)!, 0, 0, px, px);
         drawn = show;
@@ -283,7 +314,7 @@ export default function Story() {
       if (top) html.dataset.band = top; else delete html.dataset.band;
       if (DARK.includes(top) || atClosing) html.dataset.scene = 'night'; else delete html.dataset.scene;
 
-      if (intro >= 0 || at !== goal || (drawn !== f && busy.size)) wake(); else last = 0;
+      if (intro >= 0 || alivePose || resting || at !== goal || (drawn !== f && busy.size)) wake(); else last = 0;
     };
     const wake = () => { if (alive && !raf) raf = requestAnimationFrame(tick); };
 

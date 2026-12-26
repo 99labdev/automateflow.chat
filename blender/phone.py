@@ -181,13 +181,22 @@ def box(name, w, h, d, m, parent, loc, bev=.008, r=.012, rot=0):
 
 
 
+def center(objs):
+    """o importador deixa o desenho fora do meio: centraliza pelo contorno real, não pela caixa do SVG"""
+    bpy.context.view_layer.update()
+    c = [o.matrix_basis @ Vector(b) for o in objs for b in o.bound_box]
+    dx, dz = ((min(v[i] for v in c) + max(v[i] for v in c)) / 2 for i in (0, 2))
+    for o in objs: o.location.x -= dx; o.location.z -= dz
+
+
 def icon(name, m, parent, size, y, r=.045, loc=(0, 0)):
     """ícone do lucide (blender/icons) em relevo"""
     before = set(bpy.data.objects)
     bpy.ops.import_curve.svg(filepath=os.path.join(HERE, "icons", name + ".svg"))
     k = size / (24 * .0254 / 72)  # o importador usa 72 dpi, em metros
     e_ = empty("ico_" + name, parent, (loc[0], y, loc[1]))
-    for o in set(bpy.data.objects) - before - {e_}:
+    new = set(bpy.data.objects) - before - {e_}
+    for o in new:
         d = o.data
         d.transform(Matrix.Translation(o.location)); o.location = (0, 0, 0)
         d.dimensions, d.fill_mode, d.resolution_u = "3D", "FULL", 10
@@ -197,7 +206,8 @@ def icon(name, m, parent, size, y, r=.045, loc=(0, 0)):
         for c in o.users_collection: c.objects.unlink(o)
         COL.objects.link(o)
         o.parent, o.scale, o.rotation_euler = e_, (k,) * 3, (pi / 2, 0, 0)
-        o.location = (-size / 2, 0, -size / 2)
+        o.location = (0, 0, 0)
+    center(new)
     return e_
 
 
@@ -206,7 +216,8 @@ def glyph(name, m, parent, size, y, bev=.004):
     before = set(bpy.data.objects)
     bpy.ops.import_curve.svg(filepath=os.path.join(HERE, "icons", name + ".svg"))
     k = size / (24 * .0254 / 72)
-    for o in set(bpy.data.objects) - before:
+    new = set(bpy.data.objects) - before
+    for o in new:
         d = o.data
         d.dimensions, d.fill_mode, d.resolution_u = "2D", "BOTH", 12
         d.extrude, d.bevel_depth, d.bevel_resolution = .012 / k, bev / k, 2
@@ -214,7 +225,8 @@ def glyph(name, m, parent, size, y, bev=.004):
         for c in o.users_collection: c.objects.unlink(o)
         COL.objects.link(o)
         o.parent, o.scale, o.rotation_euler = parent, (k,) * 3, (pi / 2, 0, 0)
-        o.location = (-size / 2, y, -size / 2)
+        o.location = (0, y, 0)
+    center(new)
 
 
 FRAME = mat("frame", "5A45B8", .3, .92, .25)
@@ -312,6 +324,9 @@ for k, m in (("youtube", YT), ("instagram", IG), ("tiktok", TT), ("whatsapp", WA
         for d, c in ((-.013, "25F4EE"), (.013, "FE2C55")):
             g = empty("off", e_, (d, 0, -d)); glyph(k, mat("tt" + c, c, .4), g, .4, -.072)
     glyph(k, CERAMIC, e_, .4, -.084)
+    # o bloco fica de lado na abertura: compensa a profundidade do logo para ele parecer no meio
+    for o in e_.children:
+        if not o.name.startswith("t") or o.type != "MESH": o.location.x += -.022 if k in ("youtube", "instagram") else .02
     nets[k] = e_
 
 # agentes que plugam na AutomateFlow por MCP: bloco branco, logo na cor da marca
