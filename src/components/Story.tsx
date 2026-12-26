@@ -6,7 +6,7 @@ import Screens from '@/components/Screens';
 import film from '@/data/film.json';
 
 // Filme renderizado em blender/phone.py; os quadros (f) são os quadros-chave daquele arquivo.
-const DIR = '/story/v6';
+const DIR = '/story/v7';
 const LAST = 523;
 const HERO = 30;
 // onde está cada rede no quadro HERO [x, y, largura, altura, atraso]: na abertura cada uma flutua no seu ritmo
